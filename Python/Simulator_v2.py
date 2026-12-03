@@ -105,7 +105,62 @@ class Generator:
 
     def __init__(self, args):
          
-         self.a = args
-         self.rng = random
+        self.a = args
+        self.rng = random.Random(args.seed)
+        self.books = [
+            Book(low=10000 + 1 * 1000, depth=args.depth)
+            for i in range(args.instruments)
+        ]
 
+        self.mid = [
+            book.low + args.depth // 2
+            for i in self.books
+        ]
+
+        self.sequence = 0
+        self.timestamp = 0
+    
+    def update(self, instrument, side, event, price, quantity) -> Update:
+        
+        self.sequence +=1
+        burst = (self.a.regime == "burst" and (self.sequence // 100) % 2 == 0)
+        interval = self.rng.randint(1, 20 if burst else 2000)
+        self.timestamp += interval
+
+        update = Update(
+        sequence = self.sequence,
+        timestamp = self.timestamp,
+        instrument = instrument,
+        side = side,
+        event = event,
+        price = price,
+        quantity = quantity            
+        )
+
+        self.books[instrument].apply(update)
+
+        return update
+    
+    def initialise(self):
+        for i, book in enumerate(self.books):
+            for side in (BID, ASK):
+
+                levels = min(5, self.a.depth // 2 - 1)
+
+                for offset in range(1, levels + 1):
+
+                    price = self.mid[i] + (offset if side == ASK else -offset)
+                    quantity = self.rng.randin(1, MAX_QUANTITY)
+
+                    yield self.update(
+                        i,
+                        side,
+                        Event.ADD,
+                        price,
+                        quantity
+                    )
+
+    def next(self) -> Update:
+
+        
 
